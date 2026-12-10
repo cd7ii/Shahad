@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mayoorty — 3D ASCII Bouquet</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #030306;
+      overflow: hidden;
+      font-family: "Courier New", Courier, monospace;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+
+    .caption {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+      z-index: 10;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(10, 8, 16, 0.55);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 130, 195, 0.22);
+      box-shadow: 0 0 28px rgba(255, 95, 175, 0.16);
+    }
+
+    .caption .word {
+      font-size: clamp(18px, 3.2vw, 30px);
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #ff85c2;
+      text-shadow:
+        0 0 10px rgba(255, 105, 180, 0.65),
+        0 0 24px rgba(255, 65, 155, 0.35);
+    }
+
+    .caption .heart {
+      display: inline-block;
+      margin-left: 6px;
+      color: #ff4da6;
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.22); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="caption">
+    <span class="word">Mayoorty</span><span class="heart">♥</span>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    let seed = 42069;
+    function rand() {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    }
+
+    const ASCII_RAMP = " .:-=+*#%@";
+    const points = [];
+
+    function addPoint(x, y, z, color, weight = 1.0, charSet = ASCII_RAMP) {
+      points.push({ x, y, z, color, weight, charSet });
+    }
+
+    const flowerCenters = [
+      { cx: 0.00, cy: -0.95, cz: 0.00, r: 0.62, palette: ["#ff5ca8", "#ff85c2", "#ffc2e0", "#ff3b8d"] },
+      { cx: -0.58, cy: -0.78, cz: 0.25, r: 0.50, palette: ["#ff70b8", "#ffa3d1", "#ffd6ea", "#ff4797"] },
+      { cx: 0.58, cy: -0.74, cz: -0.20, r: 0.52, palette: ["#ff4da6", "#ff80bf", "#ffe0f0", "#e62e8a"] },
+      { cx: -0.32, cy: -1.18, cz: -0.35, r: 0.46, palette: ["#ff8ac6", "#ffb8dc", "#fff0f7", "#ff5ca8"] },
+      { cx: 0.36, cy: -1.12, cz: 0.38, r: 0.47, palette: ["#ff66b3", "#ffa8d4", "#ffe6f2", "#ff3385"] },
+      { cx: 0.00, cy: -0.52, cz: 0.52, r: 0.44, palette: ["#ffd166", "#ffe599", "#ff85c2", "#ff5ca8"] },
+      { cx: -0.72, cy: -0.45, cz: -0.38, r: 0.42, palette: ["#ff75b5", "#ffb3d9", "#ffe8f3", "#ff4294"] },
+      { cx: 0.72, cy: -0.42, cz: 0.32, r: 0.43, palette: ["#ff5ca8", "#ff99cc", "#ffd9ec", "#f5388e"] },
+      { cx: 0.05, cy: -1.34, cz: 0.02, r: 0.38, palette: ["#ffe066", "#fff0a6", "#ff85c2", "#ff66b3"] }
+    ];
+
+    flowerCenters.forEach((f, idx) => {
+      const count = 420;
+      for (let i = 0; i < count; i++) {
+        const u = rand() * Math.PI * 2;
+        const v = Math.acos(2 * rand() - 1);
+        const petalWave = 0.78 + 0.22 * Math.cos(5 * u + idx);
+        const rad = f.r * petalWave * (0.35 + 0.65 * Math.cbrt(rand()));
+
+        let px = f.cx + rad * Math.sin(v) * Math.cos(u);
+        let py = f.cy + rad * Math.cos(v) * 0.85;
+        let pz = f.cz + rad * Math.sin(v) * Math.sin(u);
+
+        py -= 0.08 * Math.abs(Math.sin(4 * u));
+
+        const col = f.palette[Math.floor(rand() * f.palette.length)];
+        addPoint(px, py, pz, col, 1.15, ".:+*#%@");
+      }
+    });
+
+    const leafClusters = [
+      { cx: -0.88, cy: -0.25, cz: 0.15, rx: 0.36, ry: 0.16, rz: 0.24 },
+      { cx: 0.88, cy: -0.22, cz: -0.10, rx: 0.36, ry: 0.16, rz: 0.24 },
+      { cx: -0.48, cy: -0.15, cz: 0.62, rx: 0.32, ry: 0.14, rz: 0.22 },
+      { cx: 0.52, cy: -0.12, cz: 0.58, rx: 0.32, ry: 0.14, rz: 0.22 },
+      { cx: 0.00, cy: -0.28, cz: -0.72, rx: 0.42, ry: 0.16, rz: 0.25 },
+      { cx: -0.75, cy: -0.68, cz: 0.48, rx: 0.28, ry: 0.12, rz: 0.20 },
+      { cx: 0.75, cy: -0.65, cz: -0.45, rx: 0.28, ry: 0.12, rz: 0.20 }
+    ];
+
+    const greenPalette = ["#2ecc71", "#58d68d", "#27ae60", "#82e0aa", "#1e8449"];
+
+    leafClusters.forEach((lf, i) => {
+      const count = 240;
+      for (let n = 0; n < count; n++) {
+        const theta = rand() * Math.PI * 2;
+        const rNorm = Math.sqrt(rand());
+        const lx = lf.cx + rNorm * lf.rx * Math.cos(theta);
+        const lz = lf.cz + rNorm * lf.rz * Math.sin(theta);
+        const ly = lf.cy + (1 - rNorm * rNorm) * lf.ry * (rand() - 0.35) + 0.08 * Math.sin(theta * 2 + i);
+
+        const col = greenPalette[Math.floor(rand() * greenPalette.length)];
+        addPoint(lx, ly, lz, col, 1.0, ".:-=+*#");
+      }
+    });
+
+    const stemCount = 9;
+    const stemPalette = ["#239b56", "#2ecc71", "#52be80", "#1e8449"];
+    for (let s = 0; s < stemCount; s++) {
+      const angle = (s / stemCount) * Math.PI * 2;
+      const topR = 0.55;
+      const botR = 0.07;
+      const topX = Math.cos(angle) * topR;
+      const topZ = Math.sin(angle) * topR;
+      const botX = Math.cos(angle) * botR;
+      const botZ = Math.sin(angle) * botR;
+
+      const steps = 65;
+      for (let k = 0; k < steps; k++) {
+        const t = k / (steps - 1);
+        const sx = topX + (botX - topX) * t + (rand() - 0.5) * 0.03;
+        const sy = -0.25 + t * 1.55;
+        const sz = topZ + (botZ - topZ) * t + (rand() - 0.5) * 0.03;
+        const col = stemPalette[(s + k) % stemPalette.length];
+        addPoint(sx, sy, sz, col, 0.9, "|!/:+*");
+      }
+    }
+
+    for (let r = 0; r < 140; r++) {
+      const a = (r / 140) * Math.PI * 2;
+      const rad = 0.14 + (rand() - 0.5) * 0.03;
+      const rx = Math.cos(a) * rad;
+      const rz = Math.sin(a) * rad;
+      const ry = 0.72 + (rand() - 0.5) * 0.09;
+      addPoint(rx, ry, rz, r % 2 === 0 ? "#ff70b8" : "#ffc2e0", 1.1, "=-+*#%");
+    }
+
+    const stars = [];
+    for (let i = 0; i < 240; i++) {
+      stars.push({
+        x: (rand() - 0.5) * 6.5,
+        y: (rand() - 0.5) * 5.2,
+        z: (rand() - 0.5) * 6.5,
+        char: rand() > 0.35 ? "." : "*",
+        color: rand() > 0.3 ? "#ffffff" : "#ff99cc",
+        twinkleOffset: rand() * Math.PI * 2
+      });
+    }
+
+    let yaw = 0.4;
+    let pitch = -0.14;
+    let autoSpin = true;
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      autoSpin = false;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      yaw += dx * 0.008;
+      pitch = Math.max(-0.75, Math.min(0.75, pitch + dy * 0.006));
+    });
+
+    window.addEventListener("pointerup", () => {
+      isDragging = false;
+      setTimeout(() => {
+        if (!isDragging) autoSpin = true;
+      }, 1800);
+    });
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    function project(x, y, z, cosY, sinY, cosX, sinX, fov, dist) {
+      let x1 = x * cosY - z * sinY;
+      let z1 = x * sinY + z * cosY;
+
+      let y2 = y * cosX - z1 * sinX;
+      let z2 = y * sinX + z1 * cosX;
+
+      const depth = z2 + dist;
+      if (depth <= 0.2) return null;
+
+      const scale = fov / depth;
+      const sx = width * 0.5 + x1 * scale;
+      const sy = height * 0.46 + y2 * scale;
+      return { sx, sy, depth, scale, z2 };
+    }
+
+    let lastTime = performance.now();
+    function render(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const t = now * 0.001;
+
+      if (autoSpin) {
+        yaw += dt * 0.52;
+      }
+
+      ctx.fillStyle = "#030306";
+      ctx.fillRect(0, 0, width, height);
+
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      const cosX = Math.cos(pitch);
+      const sinX = Math.sin(pitch);
+
+      const fov = Math.min(width, height) * 0.72;
+      const dist = 3.8;
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < stars.length; i++) {
+        const st = stars[i];
+        const p = project(st.x, st.y, st.z, cosY * 0.35, sinY * 0.35, cosX * 0.35, sinX * 0.35, fov, dist + 1.2);
+        if (!p) continue;
+        const alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.2 + st.twinkleOffset));
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = st.color;
+        const fontSize = Math.max(9, Math.min(16, 11 * p.scale * 0.45));
+        ctx.font = `${fontSize}px "Courier New", monospace`;
+        ctx.fillText(st.char, p.sx, p.sy);
+      }
+
+      const projected = [];
+      for (let i = 0; i < points.length; i++) {
+        const pt = points[i];
+        const breath = 1 + 0.015 * Math.sin(t * 2.0 + pt.y * 2.5);
+        const p = project(pt.x * breath, pt.y, pt.z * breath, cosY, sinY, cosX, sinX, fov, dist);
+        if (!p) continue;
+
+        const normDepth = Math.max(0, Math.min(1, (dist + 1.5 - p.z2) / 3.0));
+        const ramp = pt.charSet;
+        const charIdx = Math.min(ramp.length - 1, Math.floor(normDepth * ramp.length));
+        const ch = ramp[charIdx];
+        if (ch === " ") continue;
+
+        projected.push({
+          sx: p.sx,
+          sy: p.sy,
+          depth: p.depth,
+          scale: p.scale,
+          color: pt.color,
+          ch,
+          alpha: 0.42 + 0.58 * normDepth
+        });
+      }
+
+      projected.sort((a, b) => b.depth - a.depth);
+
+      const baseFont = Math.max(10, Math.min(18, Math.min(width, height) * 0.022));
+      for (let i = 0; i < projected.length; i++) {
+        const item = projected[i];
+        const size = Math.max(8, item.scale * baseFont * 0.42);
+        ctx.globalAlpha = item.alpha;
+        ctx.fillStyle = item.color;
+        ctx.font = `bold ${size.toFixed(1)}px "Courier New", monospace`;
+        ctx.fillText(item.ch, item.sx, item.sy);
+      }
+
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
